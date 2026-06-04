@@ -1,0 +1,102 @@
+{
+  "G:\\Exercise\\my-project\\.claude\\settings.local.json": {
+    "mtime": 1780558560.9537468,
+    "ast_hash": "ce9040bde83625bf1ebd2927dd436fc8",
+    "semantic_hash": "ce9040bde83625bf1ebd2927dd436fc8"
+  },
+  "G:\\Exercise\\my-project\\.graphify_detect.json": {
+    "mtime": 1780558616.0836754,
+    "ast_hash": "51294f10c6d1c91f31980597addce25e",
+    "semantic_hash": "51294f10c6d1c91f31980597addce25e"
+  },
+  "G:\\Exercise\\my-project\\eslint.config.js": {
+    "mtime": 1780480857.053415,
+    "ast_hash": "3aa4b57d7f08181d86bde52a4dcb7f22",
+    "semantic_hash": "3aa4b57d7f08181d86bde52a4dcb7f22"
+  },
+  "G:\\Exercise\\my-project\\package.json": {
+    "mtime": 1780480859.9082737,
+    "ast_hash": "49d0dcb02f16e97541dd47634e471c5a",
+    "semantic_hash": "49d0dcb02f16e97541dd47634e471c5a"
+  },
+  "G:\\Exercise\\my-project\\pose_studio.py": {
+    "mtime": 1780556254.8696184,
+    "ast_hash": "311d6d4e2d716130a5de2ec827f74b7d",
+    "semantic_hash": "311d6d4e2d716130a5de2ec827f74b7d"
+  },
+  "G:\\Exercise\\my-project\\src\\App.jsx": {
+    "mtime": 1780541721.569477,
+    "ast_hash": "efad092c9da0db06d6f555463c148d74",
+    "semantic_hash": "efad092c9da0db06d6f555463c148d74"
+  },
+  "G:\\Exercise\\my-project\\src\\App1.jsx": {
+    "mtime": 1780540179.6915696,
+    "ast_hash": "911ed791b0dcece0e05cd425966007ed",
+    "semantic_hash": "911ed791b0dcece0e05cd425966007ed"
+  },
+  "G:\\Exercise\\my-project\\src\\assets\\interactive-warmup-game.jsx": {
+    "mtime": 1780542475.5807278,
+    "ast_hash": "5d53f6e3f13d5536954573f5586e7032",
+    "semantic_hash": "5d53f6e3f13d5536954573f5586e7032"
+  },
+  "G:\\Exercise\\my-project\\src\\main.jsx": {
+    "mtime": 1780480857.098225,
+    "ast_hash": "e13723e2574429d9a6d849727e3ff695",
+    "semantic_hash": "e13723e2574429d9a6d849727e3ff695"
+  },
+  "G:\\Exercise\\my-project\\src\\pose-recorder.jsx": {
+    "mtime": 1780478883.533774,
+    "ast_hash": "4a90a7e34fba521f153e0b33d5d73441",
+    "semantic_hash": "4a90a7e34fba521f153e0b33d5d73441"
+  },
+  "G:\\Exercise\\my-project\\src\\video-pose-extractor.jsx": {
+    "mtime": 1780555162.1430976,
+    "ast_hash": "a2c96464809b15f4373f1298e536512a",
+    "semantic_hash": "a2c96464809b15f4373f1298e536512a"
+  },
+  "G:\\Exercise\\my-project\\vite.config.js": {
+    "mtime": 1780480857.064868,
+    "ast_hash": "88439104b3c207f17d33ef3160e3b080",
+    "semantic_hash": "88439104b3c207f17d33ef3160e3b080"
+  },
+  "G:\\Exercise\\my-project\\CLAUDE.md": {
+    "mtime": 1780556871.3407283,
+    "ast_hash": "1c297d4b33ad673623e817f78b0f1437",
+    "semantic_hash": "1c297d4b33ad673623e817f78b0f1437"
+  },
+  "G:\\Exercise\\my-project\\README.md": {
+    "mtime": 1780480857.1013372,
+    "ast_hash": "a28dc4cb878325f3e9e5649f3e1469ac",
+    "semantic_hash": "a28dc4cb878325f3e9e5649f3e1469ac"
+  },
+  "G:\\Exercise\\my-project\\index.html": {
+    "mtime": 1780480859.9020736,
+    "ast_hash": "a6ad88575b4c0993bf3f687fc1bdd875",
+    "semantic_hash": "a6ad88575b4c0993bf3f687fc1bdd875"
+  },
+  "G:\\Exercise\\my-project\\public\\favicon.svg": {
+    "mtime": 1780480857.1353335,
+    "ast_hash": "7e840862161341271697daa99a40d76b",
+    "semantic_hash": "7e840862161341271697daa99a40d76b"
+  },
+  "G:\\Exercise\\my-project\\public\\icons.svg": {
+    "mtime": 1780480857.1499135,
+    "ast_hash": "3b4fcfcf393eca4d264dca4a4663bc37",
+    "semantic_hash": "3b4fcfcf393eca4d264dca4a4663bc37"
+  },
+  "G:\\Exercise\\my-project\\src\\assets\\hero.png": {
+    "mtime": 1780480857.115413,
+    "ast_hash": "aead493361b27e7510691c5d7072dfc1",
+    "semantic_hash": "aead493361b27e7510691c5d7072dfc1"
+  },
+  "G:\\Exercise\\my-project\\src\\assets\\react.svg": {
+    "mtime": 1780480857.1658876,
+    "ast_hash": "f0402b67b6ce880f65666bb49e841696",
+    "semantic_hash": "f0402b67b6ce880f65666bb49e841696"
+  },
+  "G:\\Exercise\\my-project\\src\\assets\\vite.svg": {
+    "mtime": 1780480857.1793659,
+    "ast_hash": "9960a24288958394ac50e57ff638b036",
+    "semantic_hash": "9960a24288958394ac50e57ff638b036"
+  }
+}

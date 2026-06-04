@@ -1,0 +1,36 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Graphify temp files
+.graphify_python
+.graphify_detect.json
+.graphify_ast.json
+.graphify_semantic*.json
+.graphify_cached.json
+.graphify_uncached.txt
+.graphify_chunk_*.json
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
