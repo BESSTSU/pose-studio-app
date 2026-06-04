@@ -277,8 +277,8 @@ class PoseStudio:
         self.rec_list.pack(fill="x", padx=20)
 
     def _tick_recorder(self, frame, lms):
-        display = frame.copy()
-        draw_skeleton(display, lms)
+        display = cv2.flip(frame.copy(), 1)
+        draw_skeleton(display, lms, mirror=True)
 
         if self.rec_phase == "countdown":
             left = 3 - int(time.time() - self.rec_t0)
@@ -294,7 +294,7 @@ class PoseStudio:
             cv2.putText(display, f"REC  {elapsed}s", (36, 28),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
             if self.rec_writer:
-                self.rec_writer.write(display)
+                self.rec_writer.write(frame)
             if lms:
                 self.rec_poses.append({
                     "frame": self.rec_nf,
@@ -689,7 +689,7 @@ class PoseStudio:
         if self.g_scene not in ("countdown", "playing", "between"):
             return
 
-        display = frame.copy()
+        display = cv2.flip(frame.copy(), 1)
         score   = 0
 
         if self.g_scene == "playing" and lms:
@@ -700,7 +700,7 @@ class PoseStudio:
                 score = 0
             self.g_live = score
             self.g_accum.append(score)
-            draw_skeleton(display, lms, score=score)
+            draw_skeleton(display, lms, mirror=True, score=score)
             # score arc overlay
             cx, cy, r = display.shape[1] - 56, 56, 40
             cv2.ellipse(display, (cx, cy), (r, r), -90, 0, int(360*score/100),
@@ -709,7 +709,7 @@ class PoseStudio:
             cv2.putText(display, str(score), (cx - 12, cy + 6),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.55, _sbgr(score), 2)
         else:
-            draw_skeleton(display, lms)
+            draw_skeleton(display, lms, mirror=True)
 
         self.g_score_lbl.config(text=str(score), fg=_shex(score))
         self._show_photo(self.g_canvas, self._to_photo(display))
