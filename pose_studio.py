@@ -14,6 +14,8 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 from PIL import Image, ImageTk
 import mediapipe as mp
+import numpy as np
+from types import SimpleNamespace
 from datetime import datetime
 
 # ─── Sizes & colours ─────────────────────────────────────────────────────────
@@ -68,6 +70,33 @@ def draw_skeleton(frame, lms, color=(0, 245, 212), mirror=True, score=None):
         x = int((1 - pt.x if mirror else pt.x) * w)
         y = int(pt.y * h)
         cv2.circle(frame, (x, y), 6 if i in KEY_JOINTS else 3, col, -1)
+
+class _Landmarks:
+    """Wraps stored pose dicts to look like MediaPipe landmarks."""
+    def __init__(self, data):
+        self.landmark = [
+            SimpleNamespace(x=d["x"], y=d["y"], z=d["z"],
+                            visibility=d.get("visibility", d.get("v", 0)))
+            for d in data
+        ]
+
+def pose_similarity(ref_lms, usr_lms):
+    """Compare two landmark sets (MediaPipe or _Landmarks), return 0-100."""
+    if ref_lms is None or usr_lms is None:
+        return 0
+    joints = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
+    a = ref_lms.landmark
+    b = usr_lms.landmark
+
+    def normalize(pts):
+        cx = (pts[11].x + pts[12].x + pts[23].x + pts[24].x) / 4
+        cy = (pts[11].y + pts[12].y + pts[23].y + pts[24].y) / 4
+        scale = max(((pts[11].x-pts[12].x)**2 + (pts[11].y-pts[23].y)**2)**0.5, 0.01)
+        return [((pts[i].x-cx)/scale, (pts[i].y-cy)/scale) for i in joints]
+
+    na, nb = normalize(a), normalize(b)
+    diffs = [((ax-bx)**2+(ay-by)**2)**0.5 for (ax,ay),(bx,by) in zip(na,nb)]
+    return max(0, min(100, int(100 * (1 - sum(diffs)/len(diffs) * 1.5))))
 
 # ══ GAME MOVES ════════════════════════════════════════════════════════════════
 # Add, remove, or edit entries here to change the warm-up sequence.
@@ -142,6 +171,17 @@ class PoseStudio:
             {"n": "ACE", "s": 94}, {"n": "ZEN", "s": 88},
             {"n": "KAI", "s": 81}, {"n": "MAX", "s": 76},
         ]
+
+        # ── video game state ──────────────────────────────────────────────────
+        self.vg_video_path  = None
+        self.vg_json_path   = None
+        self.vg_json_frames = {}     # {frame_index: _Landmarks}
+        self.vg_ref_fps     = 30.0
+        self.vg_ref_total   = 0      # total frames in reference video
+        self.vg_ref_cap     = None   # VideoCapture for playback
+        self.vg_playing     = False
+        self.vg_start_time  = 0.0
+        self.vg_total_score = []
 
         self._apply_style()
         self._build_ui()
@@ -222,7 +262,10 @@ class PoseStudio:
             if tab == 0:
                 self._tick_recorder(frame, lms)
             elif tab == 2:
-                self._tick_game(frame, lms)
+                if self.vg_playing:
+                    self._tick_vgame(frame, lms)
+                else:
+                    self._tick_game(frame, lms)
 
         self.root.after(33, self._ui_tick)
 
@@ -490,14 +533,17 @@ class PoseStudio:
         self._gp_play    = self._build_gp_play(f)
         self._gp_results = self._build_gp_results(f)
         self._gp_board   = self._build_gp_board(f)
+        self._gp_video   = self._build_gp_video(f)
         self._show_gp("intro")
 
     def _show_gp(self, name):
-        for p in [self._gp_intro, self._gp_play, self._gp_results, self._gp_board]:
+        for p in [self._gp_intro, self._gp_play, self._gp_results,
+                  self._gp_board, self._gp_video]:
             p.pack_forget()
         panel = {"intro": self._gp_intro, "countdown": self._gp_play,
                  "playing": self._gp_play, "between": self._gp_play,
-                 "results": self._gp_results, "board": self._gp_board}.get(name, self._gp_intro)
+                 "results": self._gp_results, "board": self._gp_board,
+                 "video": self._gp_video}.get(name, self._gp_intro)
         panel.pack(fill="both", expand=True)
 
     # ── intro panel ───────────────────────────────────────────────────────────
@@ -517,8 +563,10 @@ class PoseStudio:
                                    font=("Courier New", 11))
         self.g_cam_lbl.pack(pady=12)
 
-        self.g_start_btn = self._btn(f, "▶  START GAME", self._game_start, C_GREEN, state="disabled")
-        self.g_start_btn.pack(pady=4)
+        btn_row = tk.Frame(f, bg=BG); btn_row.pack(pady=4)
+        self.g_start_btn = self._btn(btn_row, "▶  START GAME", self._game_start, C_GREEN, state="disabled")
+        self.g_start_btn.pack(side="left", padx=6)
+        self._btn(btn_row, "🎬  VIDEO MATCH", lambda: self._show_gp("video"), C_PURP).pack(side="left", padx=6)
 
         # how-to-play
         hw = tk.Frame(f, bg="#0f0f1a", highlightbackground="#222", highlightthickness=1)
@@ -713,6 +761,192 @@ class PoseStudio:
 
         self.g_score_lbl.config(text=str(score), fg=_shex(score))
         self._show_photo(self.g_canvas, self._to_photo(display))
+
+
+    # ══════════════════════════════════════════════════════════════════════════
+    # VIDEO MATCH PANEL
+    # ══════════════════════════════════════════════════════════════════════════
+    def _build_gp_video(self, parent):
+        f = tk.Frame(parent, bg=BG)
+        self._lbl(f, "VIDEO MATCH", fg=C_PURP, size=15, bold=True).pack(pady=(12, 2))
+        self._lbl(f, "Load a recorded video + poses.json · mirror the moves · scored live", fg="#555").pack()
+
+        # video picker row
+        vrow = tk.Frame(f, bg=BG); vrow.pack(pady=(10, 2))
+        self._btn(vrow, "Choose Video…", self._vgame_pick_video).pack(side="left", padx=6)
+        self.vg_file_lbl = tk.Label(vrow, text="No video selected", bg=BG, fg="#555",
+                                     font=("Courier New", 10))
+        self.vg_file_lbl.pack(side="left")
+
+        # json picker row
+        jrow = tk.Frame(f, bg=BG); jrow.pack(pady=(2, 8))
+        self._btn(jrow, "Choose poses.json…", self._vgame_pick_json).pack(side="left", padx=6)
+        self.vg_json_lbl = tk.Label(jrow, text="No JSON selected", bg=BG, fg="#555",
+                                     font=("Courier New", 10))
+        self.vg_json_lbl.pack(side="left")
+
+        self.vg_status_var = tk.StringVar(value="Load a video and its poses.json to begin")
+        tk.Label(f, textvariable=self.vg_status_var, bg=BG, fg="#777",
+                 font=("Courier New", 10)).pack()
+
+        btn_row = tk.Frame(f, bg=BG); btn_row.pack(pady=6)
+        self.vg_start_btn = self._btn(btn_row, "▶  START MATCH", self._vgame_start,
+                                       C_GREEN, state="disabled")
+        self.vg_start_btn.pack(side="left", padx=6)
+        self._btn(btn_row, "⌂  Back", lambda: self._show_gp("intro"), C_CYAN).pack(side="left", padx=6)
+
+        self.vg_canvas = tk.Label(f, bg="#000")
+        self.vg_canvas.pack(pady=4)
+
+        info = tk.Frame(f, bg=BG); info.pack()
+        self.vg_score_lbl = tk.Label(info, text="--", bg=BG, fg=C_GREEN,
+                                      font=("Courier New", 28, "bold"))
+        self.vg_score_lbl.pack(side="left", padx=16)
+        self.vg_avg_lbl = tk.Label(info, text="Avg --", bg=BG, fg=C_YEL,
+                                    font=("Courier New", 16, "bold"))
+        self.vg_avg_lbl.pack(side="left", padx=16)
+        self.vg_timer_lbl = tk.Label(info, text="", bg=BG, fg="#666",
+                                      font=("Courier New", 18))
+        self.vg_timer_lbl.pack(side="left", padx=16)
+
+        self._btn(f, "■  Stop", self._vgame_stop, C_PINK).pack(pady=2)
+        return f
+
+    def _vgame_pick_video(self):
+        path = filedialog.askopenfilename(
+            title="Select reference video",
+            filetypes=[("Video files", "*.mp4 *.avi *.mov *.webm *.mkv"), ("All", "*.*")])
+        if not path:
+            return
+        self.vg_video_path = path
+        self.vg_file_lbl.config(text=os.path.basename(path), fg=C_GREEN)
+        self._vgame_check_ready()
+
+    def _vgame_pick_json(self):
+        path = filedialog.askopenfilename(
+            title="Select poses.json",
+            filetypes=[("JSON files", "*.json"), ("All", "*.*")])
+        if not path:
+            return
+        try:
+            with open(path, "r") as fp:
+                data = json.load(fp)
+            frames_dict = {}
+            for frm in data.get("frames", []):
+                idx = frm.get("frame", frm.get("frameIndex", 0))
+                frames_dict[idx] = _Landmarks(frm["landmarks"])
+            self.vg_json_frames = frames_dict
+            self.vg_json_path   = path
+            self.vg_json_lbl.config(text=f"{os.path.basename(path)}  ({len(frames_dict)} frames)", fg=C_GREEN)
+            self._vgame_check_ready()
+        except Exception as e:
+            self.vg_status_var.set(f"Error loading JSON: {e}")
+
+    def _vgame_check_ready(self):
+        if self.vg_video_path and self.vg_json_frames:
+            self.vg_start_btn.config(state="normal")
+            self.vg_status_var.set("Ready! Press Start Match")
+        else:
+            self.vg_start_btn.config(state="disabled")
+
+    def _vgame_start(self):
+        if self.vg_ref_cap:
+            self.vg_ref_cap.release()
+        cap = cv2.VideoCapture(self.vg_video_path)
+        self.vg_ref_fps   = cap.get(cv2.CAP_PROP_FPS) or 30
+        self.vg_ref_total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        self.vg_ref_cap   = cap
+        self.vg_playing    = True
+        self.vg_start_time = time.time()
+        self.vg_total_score = []
+        self.vg_score_lbl.config(text="0", fg=C_GREEN)
+        self.vg_timer_lbl.config(text="")
+        self.vg_start_btn.config(state="disabled")
+
+    def _vgame_stop(self):
+        self.vg_playing = False
+        if self.vg_ref_cap:
+            self.vg_ref_cap.release()
+            self.vg_ref_cap = None
+        self.vg_start_btn.config(state="normal" if self.vg_json_frames else "disabled")
+
+    def _tick_vgame(self, frame, lms):
+        if not self.vg_playing or not self.vg_ref_cap:
+            return
+
+        elapsed = time.time() - self.vg_start_time
+        ref_idx = int(elapsed * self.vg_ref_fps)
+
+        if ref_idx >= self.vg_ref_total:
+            self.vg_playing = False
+            self.vg_ref_cap.release(); self.vg_ref_cap = None
+            avg = round(sum(self.vg_total_score)/len(self.vg_total_score)) \
+                  if self.vg_total_score else 0
+            self.vg_score_lbl.config(text=f"{avg}%", fg=_shex(avg))
+            self.vg_avg_lbl.config(text=f"Avg {avg}%", fg=_shex(avg))
+            self.vg_status_var.set(f"Match complete!  Your score: {avg}%")
+            self.vg_start_btn.config(state="normal")
+            return
+
+        self.vg_ref_cap.set(cv2.CAP_PROP_POS_FRAMES, ref_idx)
+        ok, ref_frame = self.vg_ref_cap.read()
+        if not ok:
+            return
+
+        ref_lms = self.vg_json_frames.get(ref_idx)
+        score   = pose_similarity(ref_lms, lms)
+        if ref_lms is not None:
+            self.vg_total_score.append(score)
+
+        # reference side: just the video, skeleton from JSON
+        ref_disp = ref_frame.copy()
+        draw_skeleton(ref_disp, ref_lms, color=(180, 100, 255), mirror=False)
+
+        # user side: mirrored webcam
+        usr_disp = cv2.flip(frame.copy(), 1)
+        draw_skeleton(usr_disp, lms, mirror=True, score=score if ref_lms else None)
+
+        # combine side by side
+        h = 220
+        rw = int(ref_frame.shape[1] * h / ref_frame.shape[0])
+        ref_small = cv2.resize(ref_disp, (rw, h))
+        usr_small = cv2.resize(usr_disp, (280, h))
+
+        if rw < 280:
+            pad = np.zeros((h, 280-rw, 3), dtype=np.uint8)
+            ref_small = np.hstack([ref_small, pad])
+        else:
+            ref_small = ref_small[:, :280]
+
+        divider = np.full((h, 3, 3), [0, 245, 212], dtype=np.uint8)
+        combined = np.hstack([ref_small, divider, usr_small])
+
+        cv2.putText(combined, "REFERENCE", (6, 18),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, (180, 130, 255), 1)
+        cv2.putText(combined, f"YOU  {score}%", (286, 18),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, _sbgr(score), 1)
+
+        # score timeline strip at bottom
+        bar_w, strip_h = combined.shape[1], 14
+        strip = np.full((strip_h, bar_w, 3), 30, dtype=np.uint8)
+        for i, s in enumerate(self.vg_total_score):
+            x = int(i / self.vg_ref_total * bar_w)
+            if x < bar_w:
+                strip[:, x] = _sbgr(s)
+        cursor_x = min(int(ref_idx / self.vg_ref_total * bar_w), bar_w - 2)
+        strip[:, cursor_x:cursor_x+2] = (255, 255, 255)
+        combined = np.vstack([combined, strip])
+
+        remaining = max(0.0, self.vg_ref_total/self.vg_ref_fps - elapsed)
+        self.vg_timer_lbl.config(text=f"{remaining:.1f}s")
+        self.vg_score_lbl.config(text=str(score), fg=_shex(score))
+        if self.vg_total_score:
+            avg = round(sum(self.vg_total_score) / len(self.vg_total_score))
+            self.vg_avg_lbl.config(text=f"Avg {avg}%", fg=_shex(avg))
+
+        img   = Image.fromarray(cv2.cvtColor(combined, cv2.COLOR_BGR2RGB))
+        photo = ImageTk.PhotoImage(img)
+        self._show_photo(self.vg_canvas, photo)
 
 
 # ══ Entry point ═══════════════════════════════════════════════════════════════
